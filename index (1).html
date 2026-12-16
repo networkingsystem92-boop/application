@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Network Monitoring and Device Discovery System</title>
+<meta name="description" content="Interactive demo of a network monitoring and device discovery system: scan, inventory, topology map, live latency and alerts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f4;--panel:#fff;--ink:#14262e;--mute:#5b6f78;--line:#d3dde2;--acc:#0b7a8f;--ok:#2e8b57;--warn:#b87a0c;--bad:#c2412d;--unk:#7a4fc0;--soft:#f4f8f9}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1a20;--panel:#16252d;--ink:#e3edf1;--mute:#8fa5af;--line:#2a3d47;--acc:#4fc3d9;--ok:#4fb87f;--warn:#e0aa3a;--bad:#e8705c;--unk:#a98be0;--soft:#1b2d36}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px}
+header{padding:22px clamp(16px,4vw,40px) 6px;display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between}
+h1{margin:0;font-size:clamp(22px,3vw,30px);font-weight:600;letter-spacing:-.01em}
+header p{margin:2px 0 0;color:var(--mute);max-width:60ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,input{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:500}
+@media(prefers-color-scheme:dark){button.primary{color:#07161b}}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.55;cursor:wait}
+input[type=text]{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;width:150px}
+label.sw{display:flex;gap:6px;align-items:center;color:var(--mute)}
+main{padding:12px clamp(16px,4vw,40px) 40px;display:grid;gap:16px;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;min-width:0}
+h2{margin:0 0 10px;font-size:15px;font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;grid-column:1/-1}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.kpi b{display:block;font-size:26px;font-weight:600;line-height:1.1}
+.kpi span{color:var(--mute);font-size:13px}
+.prog{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-bottom:8px}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .25s}
+svg text{fill:var(--ink);font-size:11px}
+#map{width:100%;height:auto;display:block}
+.node{cursor:pointer}
+.legend{display:flex;flex-wrap:wrap;gap:14px;color:var(--mute);font-size:13px;margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+#alerts{list-style:none;margin:0;padding:0;max-height:360px;overflow:auto}
+#alerts li{display:grid;grid-template-columns:auto 1fr auto;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+#alerts li:first-child{border-top:0}
+.sev{font-size:12px;font-weight:600;padding:1px 7px;border-radius:10px;height:fit-content;border:1px solid currentColor}
+.sev.crit{color:var(--bad)}.sev.warn{color:var(--warn)}.sev.info{color:var(--acc)}
+.ack{opacity:.5}
+.empty{color:var(--mute)}
+.wide{grid-column:1/-1}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:760px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:500;color:var(--mute);font-size:13px}
+tbody tr{cursor:pointer}tbody tr:hover,tbody tr.sel{background:var(--soft)}
+.pill{display:inline-flex;gap:6px;align-items:center}
+.pill i{width:9px;height:9px;border-radius:50%}
+td button{padding:2px 8px;font-size:13px;margin-right:4px}
+.detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:700px){.detail{grid-template-columns:1fr}}
+dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0}
+dt{color:var(--mute)}dd{margin:0}
+.notes{color:var(--mute);font-size:13px;max-width:90ch}
+.notes b{color:var(--ink);font-weight:500}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Network Monitoring and Device Discovery System</h1>
+    <p>Scan a network range, build a device inventory, watch latency and status, and get alerts when something new or unknown appears.</p>
+  </div>
+  <div class="bar">
+    <input type="text" id="range" value="192.168.1.0/24" aria-label="Network range to scan" spellcheck="false">
+    <button class="primary" id="scan">Run discovery scan</button>
+    <button id="rogue">Simulate unknown device</button>
+    <label class="sw"><input type="checkbox" id="live" checked> Live monitoring</label>
+  </div>
+</header>
+
+<main>
+  <div class="kpis" id="kpis"></div>
+
+  <section>
+    <h2>Network map</h2>
+    <div class="prog" aria-hidden="true"><i id="prog"></i></div>
+    <svg id="map" viewBox="0 0 640 380" role="img" aria-label="Topology map of discovered devices"></svg>
+    <div class="legend">
+      <span><i style="background:var(--ok)"></i>Online</span>
+      <span><i style="background:var(--mute)"></i>Offline</span>
+      <span><i style="background:var(--unk)"></i>Unknown device</span>
+      <span><i style="background:var(--warn)"></i>High latency</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Alerts</h2>
+    <ul id="alerts"></ul>
+  </section>
+
+  <section class="wide">
+    <div class="bar" style="justify-content:space-between;margin-bottom:8px">
+      <h2 style="margin:0">Device inventory</h2>
+      <div class="bar"><button id="csv">Export CSV</button><button id="reset">Reset</button></div>
+    </div>
+    <div class="tw"><table>
+      <thead><tr><th>Status</th><th>IP address</th><th>MAC address</th><th>Hostname</th><th>Type</th><th>Vendor</th><th>Found by</th><th>Confidence</th><th>Latency</th><th>Actions</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <p class="empty" id="none">No devices yet. Run a discovery scan to find devices on the range above.</p>
+  </section>
+
+  <section class="wide">
+    <h2>Device detail</h2>
+    <div class="detail" id="detail"><p class="empty">Select a device in the inventory or on the map.</p></div>
+  </section>
+
+  <section class="wide notes">
+    <p><b>About this demo.</b> A web page cannot scan a real network, so discovery and monitoring here are simulated with sample devices. The behaviour follows the report: devices are found by methods such as ARP, ICMP, SNMP, LLDP, DHCP and passive traffic, identified by vendor, type and a confidence score, then watched for availability and latency. New or unapproved devices raise alerts. A real deployment would put the scanning and polling in a backend such as Python with Nmap or Scapy, and use this page as the dashboard. Only scan networks you own or have written permission to assess.</p>
+  </section>
+</main>
+
+<script>
+const $=s=>document.querySelector(s);
+const POOL=[
+ [1,"Core-Router","router","Cisco","SNMP",1,96],
+ [2,"Switch-A","switch","Netgear","LLDP",1,94],
+ [3,"AP-Lobby","access point","Ubiquiti","SNMP",1,92],
+ [10,"FileServer","server","Dell","ARP",1,97],
+ [11,"Web-VM","server","VMware","ARP",1,90],
+ [20,"Laptop-Dev","laptop","Lenovo","DHCP",1,88],
+ [21,"Laptop-HR","laptop","Apple","DHCP",1,89],
+ [30,"Printer-2F","printer","HP","ICMP",1,84],
+ [31,"Camera-Door","IoT camera","Hikvision","Passive",1,78],
+ [40,"Phone-Android","phone","Samsung","DHCP",1,82],
+ [55,"unknown-55","unknown","Unrecognised OUI","ARP",0,41]
+];
+let S={devices:[],alerts:[],scanSecs:null};
+let sel=null,scanning=false;
+
+function load(){try{const j=localStorage.getItem("nmdds");if(j)S=JSON.parse(j)}catch(e){}}
+function save(){try{localStorage.setItem("nmdds",JSON.stringify(S))}catch(e){}}
+const hex=n=>n.toString(16).padStart(2,"0").toUpperCase();
+const mac=o=>[0x3C,0xA6,0x11*(o%15),o*7%256,o*13%256,o*29%256].map(hex).join(":");
+const now=()=>new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const base=t=>({router:2,switch:1.5,"access point":4,server:2,laptop:8,printer:12,"IoT camera":15,phone:14,unknown:20}[t]||10);
+
+function alertAdd(sev,msg){S.alerts.unshift({t:now(),sev,msg,ack:false});S.alerts=S.alerts.slice(0,60)}
+function mk(o,host,type,vendor,src,approved,conf,ipPrefix){
+  const b=base(type);
+  return {id:"d"+o+Math.random().toString(36).slice(2,5),ip:(ipPrefix||"192.168.1.")+o,mac:mac(o),host,type,vendor,src,approved:!!approved,conf,
+    status:"online",first:now(),last:now(),lat:b,b,loss:0,hist:Array(30).fill(b)};
+}
+
+async function scan(){
+  if(scanning)return;scanning=true;$("#scan").disabled=true;$("#prog").style.width="0";
+  const range=$("#range").value.trim()||"192.168.1.0/24";
+  const prefix=range.split("/")[0].split(".").slice(0,3).join(".")+".";
+  const t0=performance.now();alertAdd("info","Scan started on "+range);render();
+  const todo=POOL.filter(p=>!S.devices.some(d=>d.ip===prefix+p[0]));
+  for(let i=0;i<POOL.length;i++){
+    await sleep(260);$("#prog").style.width=((i+1)/POOL.length*100)+"%";
+    const p=POOL[i];if(!todo.includes(p))continue;
+    const d=mk(p[0],p[1],p[2],p[3],p[4],p[5],p[6],prefix);S.devices.push(d);
+    alertAdd(d.approved?"info":"warn",d.approved?"Discovered "+d.host+" ("+d.ip+") via "+d.src:"Unknown device at "+d.ip+": not on the approved list");
+    render();
+  }
+  S.scanSecs=((performance.now()-t0)/1000).toFixed(1);
+  alertAdd("info","Scan finished: "+S.devices.length+" devices in inventory");
+  scanning=false;$("#scan").disabled=false;save();render();
+}
+
+function rogue(){
+  const prefix=($("#range").value.split("/")[0].split(".").slice(0,3).join(".")||"192.168.1")+".";
+  let o;do{o=100+Math.floor(Math.random()*150)}while(S.devices.some(d=>d.ip===prefix+o));
+  const d=mk(o,"unknown-"+o,"unknown","Unrecognised OUI","Passive",0,35,prefix);d.mac=mac(o+90);
+  S.devices.push(d);alertAdd("crit","New unknown device "+d.ip+" joined the network (seen passively)");sel=d.id;save();render();
+}
+
+function tick(){
+  if(!$("#live").checked)return;
+  S.devices.forEach(d=>{
+    if(d.status!=="online"){d.hist.push(null);d.hist.shift();return}
+    const spike=Math.random()<.025;
+    d.lat=+(d.b+Math.random()*d.b*.5+(spike?150+Math.random()*120:0)).toFixed(1);
+    d.loss=spike?+(Math.random()*6).toFixed(1):0;
+    d.hist.push(d.lat);d.hist.shift();d.last=now();
+    if(d.lat>150)alertAdd("warn","High latency on "+d.host+": "+d.lat+" ms, "+d.loss+"% loss");
+  });
+  save();render(true);
+}
+
+function toggle(id){
+  const d=S.devices.find(x=>x.id===id);if(!d)return;
+  if(d.status==="online"){d.status="offline";alertAdd("crit",d.host+" ("+d.ip+") is offline")}
+  else{d.status="online";alertAdd("info",d.host+" is back online")}
+  save();render();
+}
+function approve(id){
+  const d=S.devices.find(x=>x.id===id);if(!d)return;
+  d.approved=true;d.host=d.host.startsWith("unknown")?"approved-"+d.ip.split(".")[3]:d.host;
+  alertAdd("info",d.ip+" marked as approved");save();render();
+}
+
+const col=d=>d.status==="offline"?"var(--mute)":!d.approved?"var(--unk)":d.lat>150?"var(--warn)":"var(--ok)";
+
+function render(light){
+  const D=S.devices,on=D.filter(d=>d.status==="online");
+  const avg=on.length?(on.reduce((a,d)=>a+d.lat,0)/on.length).toFixed(1):"-";
+  $("#kpis").innerHTML=[["Devices found",D.length],["Online",on.length],["Unknown",D.filter(d=>!d.approved).length],["Average latency",avg+(on.length?" ms":"")],["Last scan",S.scanSecs?S.scanSecs+" s":"-"]]
+    .map(k=>`<div class="kpi"><b>${k[1]}</b><span>${k[0]}</span></div>`).join("");
+  $("#none").style.display=D.length?"none":"block";
+  $("#rows").innerHTML=D.map(d=>`<tr data-id="${d.id}" class="${d.id===sel?"sel":""}">
+    <td><span class="pill"><i style="background:${col(d)}"></i>${d.status==="offline"?"Offline":!d.approved?"Unknown":"Online"}</span></td>
+    <td class="mono">${d.ip}</td><td class="mono">${d.mac}</td><td>${d.host}</td><td>${d.type}</td><td>${d.vendor}</td><td>${d.src}</td><td>${d.conf}%</td>
+    <td class="mono">${d.status==="online"?d.lat+" ms":"-"}</td>
+    <td>${d.approved?"":`<button data-a="approve" data-id="${d.id}">Approve</button>`}<button data-a="toggle" data-id="${d.id}">${d.status==="online"?"Take offline":"Bring online"}</button></td></tr>`).join("");
+  drawMap();drawAlerts();drawDetail();
+}
+
+function drawMap(){
+  const D=S.devices.filter(d=>d.type!=="router"),cx=320,cy=190;
+  let s=`<g stroke="var(--line)" stroke-width="1.5">`;
+  const pos={};
+  D.forEach((d,i)=>{const a=-Math.PI/2+i/Math.max(D.length,1)*2*Math.PI;pos[d.id]=[cx+Math.cos(a)*250,cy+Math.sin(a)*140];s+=`<line x1="${cx}" y1="${cy}" x2="${pos[d.id][0]}" y2="${pos[d.id][1]}" ${d.status==="offline"?'stroke-dasharray="4 4"':""}/>`});
+  s+="</g>";
+  const r=S.devices.find(d=>d.type==="router");
+  if(r)s+=`<g class="node" data-id="${r.id}"><circle cx="${cx}" cy="${cy}" r="22" fill="${col(r)}"/><text x="${cx}" y="${cy+38}" text-anchor="middle">${r.host}</text></g>`;
+  else s+=`<text x="${cx}" y="${cy}" text-anchor="middle" style="fill:var(--mute)">Run a scan to build the map</text>`;
+  D.forEach(d=>{const[x,y]=pos[d.id];
+    s+=`<g class="node" data-id="${d.id}"><circle cx="${x}" cy="${y}" r="${d.id===sel?15:11}" fill="${col(d)}" ${d.id===sel?'stroke="var(--ink)" stroke-width="2"':""}/><text x="${x}" y="${y+(y<cy?-18:27)}" text-anchor="middle">${d.host}</text></g>`});
+  $("#map").innerHTML=s;
+}
+
+function drawAlerts(){
+  $("#alerts").innerHTML=S.alerts.length?S.alerts.map((a,i)=>`<li class="${a.ack?"ack":""}"><span class="sev ${a.sev}">${a.sev==="crit"?"Critical":a.sev==="warn"?"Warning":"Info"}</span><span>${a.msg}<br><span class="mono" style="color:var(--mute)">${a.t}</span></span>${a.ack?"":`<button data-ack="${i}">Acknowledge</button>`}</li>`).join(""):`<li class="empty">No alerts yet. Alerts appear when devices are found, go offline, or look unfamiliar.</li>`;
+}
+
+function drawDetail(){
+  const d=S.devices.find(x=>x.id===sel);
+  if(!d){$("#detail").innerHTML=`<p class="empty">Select a device in the inventory or on the map.</p>`;return}
+  const pts=d.hist.map((v,i)=>v==null?null:[i/29*300,86-Math.min(v,300)/300*80]).filter(Boolean).map(p=>p.join(",")).join(" ");
+  $("#detail").innerHTML=`<dl><dt>Hostname</dt><dd>${d.host}</dd><dt>IP / MAC</dt><dd class="mono">${d.ip} / ${d.mac}</dd><dt>Type</dt><dd>${d.type}, ${d.vendor}</dd>
+  <dt>Found by</dt><dd>${d.src} (${d.conf}% confidence)</dd><dt>First seen</dt><dd>${d.first}</dd><dt>Last seen</dt><dd>${d.last}</dd>
+  <dt>Packet loss</dt><dd>${d.loss}%</dd><dt>Approved</dt><dd>${d.approved?"Yes":"No: review this device"}</dd></dl>
+  <div><div style="color:var(--mute);margin-bottom:4px">Latency, last 30 checks (ms, scale 0 to 300)</div>
+  <svg viewBox="0 0 300 90" width="100%" role="img" aria-label="Latency history"><line x1="0" y1="86" x2="300" y2="86" stroke="var(--line)"/><line x1="0" y1="${86-150/300*80}" x2="300" y2="${86-150/300*80}" stroke="var(--warn)" stroke-dasharray="3 3"/><polyline fill="none" stroke="var(--acc)" stroke-width="2" points="${pts}"/></svg></div>`;
+}
+
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button[data-a],button[data-ack]");
+  if(b){if(b.dataset.ack!==undefined){S.alerts[+b.dataset.ack].ack=true;save();drawAlerts()}
+    else if(b.dataset.a==="toggle")toggle(b.dataset.id);else approve(b.dataset.id);return}
+  const n=e.target.closest("[data-id]");if(n&&!e.target.closest("button")){sel=n.dataset.id;render()}
+});
+$("#scan").onclick=scan;$("#rogue").onclick=()=>{S.devices.length?rogue():alertAdd("info","Run a discovery scan first"),render()};
+$("#reset").onclick=()=>{S={devices:[],alerts:[],scanSecs:null};sel=null;save();render()};
+$("#csv").onclick=()=>{
+  const rows=[["status","ip","mac","hostname","type","vendor","found_by","confidence","approved","first_seen","last_seen"]].concat(S.devices.map(d=>[d.status,d.ip,d.mac,d.host,d.type,d.vendor,d.src,d.conf,d.approved,d.first,d.last]));
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(",")).join("\n")],{type:"text/csv"}));a.download="device-inventory.csv";a.click();
+};
+load();render();setInterval(tick,1500);
+</script>
+</body>
+</html>
